@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<meta name="theme-color" content="#0f172a"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>💧 Water Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f172a;
+    --blue: #38bdf8;
+    --indigo: #6366f1;
+    --text: #e2f4ff;
+    --muted: #64748b;
+    --card: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+  }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #0f172a 0%, #0c1a2e 50%, #061020 100%);
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+    overscroll-behavior: none;
+  }
+  .blob1 {
+    position: fixed; top: -100px; right: -100px; width: 400px; height: 400px;
+    border-radius: 50%; background: radial-gradient(circle, rgba(56,189,248,0.12) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  .blob2 {
+    position: fixed; bottom: -50px; left: -50px; width: 300px; height: 300px;
+    border-radius: 50%; background: radial-gradient(circle, rgba(99,102,241,0.1) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  .wrap { max-width: 420px; margin: 0 auto; padding: 0 16px 100px; position: relative; z-index: 1; }
+
+  /* Banner */
+  #banner {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-80px);
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    color: #fff; padding: 14px 28px; border-radius: 16px;
+    font-weight: 600; font-size: 15px; z-index: 9999;
+    box-shadow: 0 8px 32px rgba(14,165,233,0.4);
+    max-width: 90vw; text-align: center;
+    transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), opacity 0.35s;
+    opacity: 0; pointer-events: none;
+  }
+  #banner.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* Header */
+  .header { text-align: center; padding: 48px 0 8px; }
+  .eyebrow { font-size: 12px; letter-spacing: 4px; text-transform: uppercase; color: var(--blue); margin-bottom: 6px; font-weight: 500; }
+  .title { font-family: 'Playfair Display', serif; font-size: 36px; font-weight: 700; line-height: 1.1; }
+
+  /* Orb */
+  .orb-wrap { display: flex; justify-content: center; margin: 28px 0; }
+  .orb {
+    width: 180px; height: 180px; border-radius: 50%;
+    background: rgba(255,255,255,0.04);
+    border: 2px solid rgba(56,189,248,0.3);
+    position: relative; overflow: hidden;
+    box-shadow: 0 0 60px rgba(56,189,248,0.15), inset 0 0 40px rgba(56,189,248,0.05);
+  }
+  .orb-fill {
+    position: absolute; inset: 0;
+    transition: background 0.8s ease;
+  }
+  .orb-text {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .orb-pct { font-size: 32px; font-family: 'Playfair Display', serif; font-weight: 700; line-height: 1; }
+  .orb-sub { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 6px; background: rgba(255,255,255,0.05); border-radius: 14px; padding: 5px; margin-bottom: 24px; }
+  .tab-btn {
+    flex: 1; padding: 10px 0; border-radius: 10px; font-size: 14px; font-weight: 600;
+    border: none; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    background: transparent; color: var(--muted); transition: all 0.2s;
+  }
+  .tab-btn.active { background: linear-gradient(135deg,#0ea5e9,#6366f1); color: #fff; }
+
+  /* Sections */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* Cup buttons */
+  .cups { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 20px; }
+  .cup-btn {
+    background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.25);
+    border-radius: 14px; padding: 14px 8px; cursor: pointer;
+    color: var(--text); text-align: center;
+    transition: transform 0.15s, filter 0.15s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .cup-btn:active { transform: scale(0.95); }
+  .cup-btn .icon { font-size: 22px; }
+  .cup-btn .lbl { font-size: 13px; font-weight: 600; margin-top: 4px; }
+
+  /* Card */
+  .card { background: var(--card); border-radius: 16px; padding: 20px; margin-bottom: 20px; border: 1px solid var(--border); }
+  .section-label { font-size: 12px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; }
+
+  /* Slider row */
+  .slider-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .slider-val { font-size: 28px; font-weight: 700; font-family: 'Playfair Display', serif; color: var(--blue); min-width: 75px; }
+  input[type=range] { flex: 1; accent-color: var(--blue); }
+
+  /* Buttons */
+  .btn-primary {
+    width: 100%; padding: 13px; border-radius: 12px; border: none;
+    background: linear-gradient(135deg,#0ea5e9,#6366f1); color: #fff;
+    font-size: 15px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    transition: opacity 0.15s;
+  }
+  .btn-primary:active { opacity: 0.85; }
+
+  /* Log list */
+  .log-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px; padding: 12px 16px; margin-bottom: 8px;
+  }
+  .log-amt { font-weight: 600; color: var(--blue); font-size: 16px; }
+  .log-time { color: #475569; font-size: 13px; }
+  .del-btn {
+    background: rgba(239,68,68,0.2); border: none; border-radius: 8px;
+    color: #f87171; padding: 4px 10px; cursor: pointer; font-size: 13px;
+  }
+  .empty { text-align: center; color: #334155; padding: 32px 0; font-size: 14px; }
+
+  /* Reminder form */
+  .form-row { display: flex; gap: 12px; margin-bottom: 14px; }
+  .form-group { flex: 1; }
+  .form-group label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 6px; }
+  input[type=time], input[type=text], select {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text); border-radius: 10px; padding: 10px 14px; width: 100%;
+    font-family: 'DM Sans', sans-serif; font-size: 14px;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--blue); }
+  select option { background: #1e293b; }
+
+  /* Reminder item */
+  .reminder-item {
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .reminder-item.on { background: rgba(56,189,248,0.07); border: 1px solid rgba(56,189,248,0.25); }
+  .reminder-item.off { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); }
+  .reminder-name { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  .reminder-name.off { color: #475569; }
+  .reminder-sub { font-size: 13px; color: var(--muted); }
+  .reminder-actions { display: flex; gap: 8px; align-items: center; margin-left: 12px; }
+  .toggle-btn {
+    border: none; border-radius: 20px; padding: 6px 14px; cursor: pointer;
+    font-size: 12px; font-weight: 600; font-family: 'DM Sans', sans-serif;
+  }
+  .toggle-btn.on { background: rgba(56,189,248,0.2); color: var(--blue); }
+  .toggle-btn.off { background: rgba(255,255,255,0.06); color: #475569; }
+
+  /* Warning */
+  .warn { background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.3); border-radius: 14px; padding: 16px; margin-bottom: 20px; }
+  .warn-title { font-weight: 600; margin-bottom: 6px; color: #fbbf24; }
+  .warn-text { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+  .btn-warn {
+    background: linear-gradient(135deg,#f59e0b,#d97706); border: none; border-radius: 10px;
+    color: #fff; padding: 10px 20px; font-weight: 600; cursor: pointer; font-size: 14px; font-family: 'DM Sans', sans-serif;
+  }
+  .tip { margin-top: 24px; padding: 16px; background: rgba(99,102,241,0.08); border-radius: 14px; border: 1px solid rgba(99,102,241,0.2); font-size: 13px; color: #94a3b8; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="blob1"></div>
+<div class="blob2"></div>
+<div id="banner"></div>
+
+<div class="wrap">
+  <div class="header">
+    <div class="eyebrow">Daily Hydration</div>
+    <div class="title">Water Tracker</div>
+  </div>
+
+  <!-- Orb -->
+  <div class="orb-wrap">
+    <div class="orb">
+      <div class="orb-fill" id="orbFill"></div>
+      <div class="orb-text">
+        <div class="orb-pct" id="orbPct">0%</div>
+        <div class="orb-sub" id="orbSub">0 / 2500ml</div>
+        <div id="orbEmoji"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" id="tabLog" onclick="switchTab('log')">💧 Log</button>
+    <button class="tab-btn" id="tabReminders" onclick="switchTab('reminders')">⏰ Reminders</button>
+  </div>
+
+  <!-- Log Section -->
+  <div class="section active" id="secLog">
+    <div class="section-label">Quick Add</div>
+    <div class="cups">
+      <button class="cup-btn" onclick="addLog(150)"><div class="icon">💧</div><div class="lbl">150ml</div></button>
+      <button class="cup-btn" onclick="addLog(250)"><div class="icon">💧</div><div class="lbl">250ml</div></button>
+      <button class="cup-btn" onclick="addLog(350)"><div class="icon">💧</div><div class="lbl">350ml</div></button>
+      <button class="cup-btn" onclick="addLog(500)"><div class="icon">💧</div><div class="lbl">500ml</div></button>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Custom Amount</div>
+      <div class="slider-row">
+        <span class="slider-val" id="sliderVal">250ml</span>
+        <input type="range" id="slider" min="50" max="1000" step="50" value="250" oninput="updateSlider(this.value)"/>
+      </div>
+      <button class="btn-primary" id="addCustomBtn" onclick="addCustom()">+ Add 250ml</button>
+    </div>
+
+    <div class="section-label">Today's Log</div>
+    <div id="logList"></div>
+  </div>
+
+  <!-- Reminders Section -->
+  <div class="section" id="secReminders">
+    <div id="notifWarn"></div>
+
+    <div class="card">
+      <div class="section-label">New Reminder</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Start Time</label>
+          <input type="time" id="rTime" value="08:00"/>
+        </div>
+        <div class="form-group">
+          <label>Repeat Every</label>
+          <select id="rInterval">
+            <option value="0">One-time</option>
+            <option value="30">30 minutes</option>
+            <option value="60" selected>1 hour</option>
+            <option value="90">1.5 hours</option>
+            <option value="120">2 hours</option>
+            <option value="180">3 hours</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom:14px">
+        <div class="form-group">
+          <label>Message</label>
+          <input type="text" id="rLabel" value="Drink water! 💧" placeholder="Drink water! 💧"/>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="addReminder()">+ Add Reminder</button>
+    </div>
+
+    <div class="section-label">Active Reminders</div>
+    <div id="reminderList"></div>
+
+    <div class="tip">
+      <strong style="color:#818cf8">📱 Android tip:</strong> Open this file in Chrome, tap ⋮ → <strong>Add to Home Screen</strong> to install it as an app. Then allow notifications for native banner alerts even when the screen is off.
+    </div>
+  </div>
+</div>
+
+<script>
+const GOAL = 2500;
+const today = new Date().toDateString();
+
+// --- Storage ---
+function getLogs() {
+  try {
+    const d = JSON.parse(localStorage.getItem('wt_logs') || '{}');
+    return d[today] || [];
+  } catch { return []; }
+}
+function saveLogs(logs) {
+  try {
+    const d = JSON.parse(localStorage.getItem('wt_logs') || '{}');
+    d[today] = logs;
+    localStorage.setItem('wt_logs', JSON.stringify(d));
+  } catch {}
+}
+function getReminders() {
+  try { return JSON.parse(localStorage.getItem('wt_reminders') || '[]'); }
+  catch { return []; }
+}
+function saveReminders(r) {
+  try { localStorage.setItem('wt_reminders', JSON.stringify(r)); }
+  catch {}
+}
+
+let logs = getLogs();
+let reminders = getReminders();
+let bannerTimer;
+
+// --- Banner ---
+function showBanner(msg) {
+  const el = document.getElementById('banner');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+// --- Orb ---
+function updateOrb() {
+  const total = logs.reduce((s, l) => s + l.amount, 0);
+  const pct = Math.min(100, Math.round((total / GOAL) * 100));
+  document.getElementById('orbPct').textContent = pct + '%';
+  document.getElementById('orbSub').textContent = total + ' / ' + GOAL + 'ml';
+  document.getElementById('orbEmoji').textContent = pct >= 100 ? '🎉' : '';
+  document.getElementById('orbFill').style.background =
+    `linear-gradient(180deg, transparent ${100 - pct}%, rgba(56,189,248,0.35) ${100 - pct}%, rgba(14,165,233,0.6) 100%)`;
+}
+
+// --- Log ---
+function addLog(amount) {
+  const now = new Date();
+  const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  logs.push({ amount, time });
+  saveLogs(logs);
+  updateOrb();
+  renderLogs();
+  showBanner('+' + amount + 'ml logged! 💧');
+}
+
+function removeLog(i) {
+  logs.splice(i, 1);
+  saveLogs(logs);
+  updateOrb();
+  renderLogs();
+}
+
+function renderLogs() {
+  const el = document.getElementById('logList');
+  if (logs.length === 0) {
+    el.innerHTML = '<div class="empty">No entries yet. Stay hydrated! 💧</div>';
+    return;
+  }
+  el.innerHTML = [...logs].reverse().map((l, ri) => {
+    const i = logs.length - 1 - ri;
+    return `<div class="log-item">
+      <span style="font-size:20px">💧</span>
+      <span class="log-amt">${l.amount}ml</span>
+      <span class="log-time">${l.time}</span>
+      <button class="del-btn" onclick="removeLog(${i})">✕</button>
+    </div>`;
+  }).join('');
+}
+
+// --- Slider ---
+function updateSlider(v) {
+  document.getElementById('sliderVal').textContent = v + 'ml';
+  document.getElementById('addCustomBtn').textContent = '+ Add ' + v + 'ml';
+}
+function addCustom() {
+  const v = parseInt(document.getElementById('slider').value);
+  addLog(v);
+}
+
+// --- Tabs ---
+function switchTab(tab) {
+  document.getElementById('secLog').classList.toggle('active', tab === 'log');
+  document.getElementById('secReminders').classList.toggle('active', tab === 'reminders');
+  document.getElementById('tabLog').classList.toggle('active', tab === 'log');
+  document.getElementById('tabReminders').classList.toggle('active', tab === 'reminders');
+  if (tab === 'reminders') renderNotifWarn();
+}
+
+// --- Notifications ---
+function renderNotifWarn() {
+  const el = document.getElementById('notifWarn');
+  if (!('Notification' in window)) {
+    el.innerHTML = '<div class="warn"><div class="warn-title">🔔 Notifications Not Supported</div><div class="warn-text">Your browser does not support notifications. Try Chrome on Android.</div></div>';
+    return;
+  }
+  if (Notification.permission === 'granted') { el.innerHTML = ''; return; }
+  if (Notification.permission === 'denied') {
+    el.innerHTML = '<div class="warn"><div class="warn-title">🔔 Notifications Blocked</div><div class="warn-text">Enable notifications for this site in Chrome Settings → Site Settings → Notifications.</div></div>';
+    return;
+  }
+  el.innerHTML = '<div class="warn"><div class="warn-title">🔔 Enable Notifications</div><div class="warn-text">Allow notifications to get banner alerts on your Android device.</div><button class="btn-warn" onclick="requestNotif()">Allow Notifications</button></div>';
+}
+
+async function requestNotif() {
+  if ('Notification' in window) {
+    await Notification.requestPermission();
+    renderNotifWarn();
+  }
+}
+
+function fireNotif(label) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification('💧 Water Reminder', {
+      body: label,
+      icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">💧</text></svg>'
+    });
+  }
+  showBanner(label);
+}
+
+// --- Reminders ---
+function addReminder() {
+  const timeVal = document.getElementById('rTime').value;
+  const [h, m] = timeVal.split(':').map(Number);
+  const interval = parseInt(document.getElementById('rInterval').value);
+  const label = document.getElementById('rLabel').value || 'Drink water! 💧';
+  const r = { id: Date.now(), hour: h, minute: m, interval, label, enabled: true };
+  reminders.push(r);
+  saveReminders(reminders);
+  renderReminders();
+  showBanner('Reminder set! ⏰');
+}
+
+function toggleReminder(id) {
+  const r = reminders.find(r => r.id === id);
+  if (r) r.enabled = !r.enabled;
+  saveReminders(reminders);
+  renderReminders();
+}
+
+function deleteReminder(id) {
+  reminders = reminders.filter(r => r.id !== id);
+  saveReminders(reminders);
+  renderReminders();
+}
+
+function fmtInterval(v) {
+  if (!v) return 'one-time';
+  if (v >= 60) return 'every ' + (v === 60 ? '1h' : v / 60 + 'h');
+  return 'every ' + v + 'm';
+}
+function fmtTime(h, m) {
+  return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+}
+
+function renderReminders() {
+  const el = document.getElementById('reminderList');
+  if (reminders.length === 0) {
+    el.innerHTML = '<div class="empty">No reminders set yet.</div>';
+    return;
+  }
+  el.innerHTML = reminders.map(r => `
+    <div class="reminder-item ${r.enabled ? 'on' : 'off'}">
+      <div>
+        <div class="reminder-name ${r.enabled ? '' : 'off'}">${r.label}</div>
+        <div class="reminder-sub">${fmtTime(r.hour, r.minute)} · ${fmtInterval(r.interval)}</div>
+      </div>
+      <div class="reminder-actions">
+        <button class="toggle-btn ${r.enabled ? 'on' : 'off'}" onclick="toggleReminder(${r.id})">${r.enabled ? 'ON' : 'OFF'}</button>
+        <button class="del-btn" onclick="deleteReminder(${r.id})">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// --- Check reminders every minute ---
+function checkReminders() {
+  const now = new Date();
+  const h = now.getHours(), m = now.getMinutes();
+  reminders.forEach(r => {
+    if (!r.enabled) return;
+    const totalMin = h * 60 + m;
+    const startMin = r.hour * 60 + r.minute;
+    if (r.interval > 0) {
+      if (totalMin >= startMin && (totalMin - startMin) % r.interval === 0) {
+        fireNotif(r.label);
+      }
+    } else {
+      if (r.hour === h && r.minute === m) fireNotif(r.label);
+    }
+  });
+}
+
+// Align to next minute boundary
+function startReminderLoop() {
+  const now = new Date();
+  const msToNextMin = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
+  setTimeout(() => {
+    checkReminders();
+    setInterval(checkReminders, 60000);
+  }, msToNextMin);
+}
+
+// --- Init ---
+updateOrb();
+renderLogs();
+renderReminders();
+startReminderLoop();
+</script>
+</body>
+</html>
